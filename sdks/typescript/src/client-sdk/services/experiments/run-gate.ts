@@ -1,3 +1,4 @@
+import type { ExperimentRunStatusResponse } from "./experiments-api.service";
 import type { ExperimentRunSummary } from "./platformTypes";
 
 /**
@@ -23,12 +24,15 @@ export const MISSING_TALLIES_MESSAGE =
   "No evaluator results in the run summary, so evaluator failures cannot be checked. " +
   "Update the LangWatch server, or drop the evaluator failure gate.";
 
-/**
- * True when the summary carries no evaluator tallies: an older server, or a run that
- * stopped early. The opt-in gate then fails rather than read silence as success.
- */
-export function evaluatorTalliesMissing(summary: ExperimentRunSummary | undefined): boolean {
-  return summary?.evaluators === undefined;
+/** A partial tally cannot establish that a stopped run passed. */
+export function evaluatorGateProblem(
+  status: ExperimentRunStatusResponse["status"],
+  summary: ExperimentRunSummary | undefined,
+): string | undefined {
+  if (status === "stopped") {
+    return "Experiment stopped before completion, so evaluator failures cannot be checked.";
+  }
+  return summary?.evaluators === undefined ? MISSING_TALLIES_MESSAGE : undefined;
 }
 
 /** Failed plus errored evaluations: what the opt-in gate fails the job on. */

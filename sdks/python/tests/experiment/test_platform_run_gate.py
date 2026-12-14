@@ -77,6 +77,24 @@ def test_opting_in_against_a_server_without_evaluator_results_fails_the_job(caps
     assert "No evaluator results" in capsys.readouterr().err
 
 
+# @scenario "The SDK gate explains why a stopped run cannot be checked"
+def test_stopped_run_reports_noncompletion_instead_of_a_server_upgrade(capsys):
+    result = _build_result("run_1", "stopped", {}, "https://app/run_1")
+    result.print_summary(exit_on_failure=True)
+    assert not capsys.readouterr().err
+    with pytest.raises(SystemExit) as exited:
+        result.print_summary(exit_on_failure=True, fail_on_evaluator_failures=True)
+    assert exited.value.code == 1
+    message = capsys.readouterr().err
+    assert "stopped before completion" in message
+    assert "Update the LangWatch server" not in message
+
+
+# @scenario "A completed experiment with no configured evaluators can pass the gate"
+def test_empty_experiment_evaluator_list_is_not_a_missing_summary():
+    assert _exit_code({**BASE_SUMMARY, "evaluators": []}, fail_on_evaluator_failures=True) == 0
+
+
 def test_by_default_a_summary_without_evaluator_results_leaves_the_job_green():
     assert _exit_code(BASE_SUMMARY) == 0
 

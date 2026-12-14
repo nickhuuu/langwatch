@@ -153,7 +153,7 @@ def run(
     if run_url:
         print(f"Follow live: {run_url}")
 
-    return _poll_until_complete(
+    result = _poll_until_complete(
         run_id,
         endpoint,
         effective_api_key,
@@ -164,6 +164,11 @@ def run(
         on_progress=on_progress,
         experiment_slug=experiment_slug,
     )
+    # Workflow evaluator nodes are not listed in the experiment plan. An empty
+    # list here cannot tell us whether they passed, unlike a plain experiment.
+    if not result.summary.evaluators:
+        result.summary.evaluators_reported = False
+    return result
 
 
 def _evaluate_workflow(

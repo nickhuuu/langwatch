@@ -151,6 +151,24 @@ def _script_full_run():
     }
 
 
+# @scenario "The opt-in gate rejects a workflow with no evaluator tallies"
+def test_workflow_with_empty_evaluator_tallies_fails_only_when_opted_in(capsys):
+    _script_full_run()
+    _FakeClient.get_responses["/runs/wfrun_1"].json()["summary"]["evaluators"] = []
+
+    with patch.object(platform_run, "create_client", _FakeClient), patch.object(
+        workflow_module, "create_client", _FakeClient
+    ):
+        result = workflow_run("workflow_abc", poll_interval=0)
+
+    result.print_summary(exit_on_failure=True)
+    assert not capsys.readouterr().err
+    with pytest.raises(SystemExit) as exited:
+        result.print_summary(exit_on_failure=True, fail_on_evaluator_failures=True)
+    assert exited.value.code == 1
+    assert "No evaluator results" in capsys.readouterr().err
+
+
 class TestWorkflowRunWithInlineData:
     """when running a workflow with inline data rows"""
 

@@ -75,6 +75,27 @@ describe("ExperimentsFacade parity with the Python SDK", () => {
     });
   });
 
+  /** @scenario "The SDK gate explains why a stopped run cannot be checked" */
+  it("reports a stopped run instead of suggesting a server upgrade when opted in", async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ runId: "run_1", status: "running", total: 3 }))
+      .mockResolvedValueOnce(
+        jsonResponse({ runId: "run_1", status: "stopped", progress: 1, total: 3 }),
+      );
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await makeFacade().run("my-eval", { pollInterval: 0 });
+
+    result.printSummary();
+    expect(exit).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+
+    result.printSummary({ failOnEvaluatorFailures: true });
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("stopped before completion"));
+    expect(error).not.toHaveBeenCalledWith(MISSING_TALLIES_MESSAGE);
+  });
+
   describe("when printSummary gates a completed run", () => {
     const failingVerdict = [
       { evaluatorId: "ev_1", name: "exact_match", passed: 2, failed: 1, passRate: 66.7 },
@@ -127,6 +148,12 @@ describe("ExperimentsFacade parity with the Python SDK", () => {
       const code = await exitCodeFor({ failedCells: 0 }, { failOnEvaluatorFailures: true });
       expect(code).toBe(1);
       expect(error).toHaveBeenCalledWith(MISSING_TALLIES_MESSAGE);
+    });
+
+    /** @scenario "A completed experiment with no configured evaluators can pass the gate" */
+    it("accepts an explicitly empty evaluator list in a completed experiment", async () => {
+      const code = await exitCodeFor({ evaluators: [] }, { failOnEvaluatorFailures: true });
+      expect(code).toBeUndefined();
     });
 
     /** @scenario "By default a summary without evaluator results leaves the job green" */

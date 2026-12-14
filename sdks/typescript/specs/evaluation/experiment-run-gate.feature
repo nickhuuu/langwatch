@@ -65,6 +65,19 @@ Feature: CI exit gate for platform experiment runs
     And the process exits with code 1
 
   @unit
+  Scenario: The SDK gate explains why a stopped run cannot be checked
+    Given a run that was stopped before it completed
+    When the summary is printed with fail on evaluator failures
+    Then it reports that the experiment stopped before completion, not that the server needs an update
+    And the process exits with code 1
+
+  @unit
+  Scenario: A completed experiment with no configured evaluators can pass the gate
+    Given a completed experiment with no errored cells and an explicitly empty evaluator list
+    When the summary is printed with fail on evaluator failures
+    Then the process does not exit
+
+  @unit
   Scenario: By default a summary without evaluator results leaves the job green
     Given a completed run whose summary carries cell counts only
     When the summary is printed with the default options
@@ -123,7 +136,8 @@ Feature: CI exit gate for platform experiment runs
   Scenario: The CLI opt-in fails a waited run that was stopped before it completed
     Given a run that was stopped, so it carries no evaluator results
     When I run "langwatch experiment run quality-check --wait --fail-on-evaluator-failures"
-    Then the command exits with code 1
+    Then the command reports that evaluator failures cannot be checked
+    And the command exits with code 1
 
   @unit
   Scenario: The CLI leaves a stopped run's exit code alone by default

@@ -21,12 +21,14 @@ vi.mock("../../../utils/apiKey", () => ({
   })),
 }));
 
+const spinnerWarn = vi.hoisted(() => vi.fn());
+
 vi.mock("ora", () => ({
   default: () => ({
     start: vi.fn().mockReturnThis(),
     succeed: vi.fn(),
     fail: vi.fn(),
-    warn: vi.fn(),
+    warn: spinnerWarn,
     text: "",
   }),
 }));
@@ -382,6 +384,9 @@ describe("runExperimentCommand()", () => {
       });
 
       expect(result?.data).toMatchObject({ status: "stopped" });
+      expect(spinnerWarn).toHaveBeenCalledWith(
+        expect.stringContaining("evaluator failures cannot be checked"),
+      );
       expect(process.exitCode).toBe(1);
     });
 

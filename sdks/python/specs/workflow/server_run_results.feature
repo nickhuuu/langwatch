@@ -13,6 +13,12 @@ Feature: Server-side workflow run returns per-row results
     Then the result exposes a run_url pointing at the workflow's experiment results page
     And the result exposes a pandas DataFrame with the same columns an experiment run returns
 
+  @unit
+  Scenario: The opt-in gate rejects a workflow with no evaluator tallies
+    Given a workflow with an evaluator node whose results are not in the run summary
+    When I print the completed workflow summary with fail on evaluator failures
+    Then it reports that evaluator results are missing and exits with code 1
+
   @integration
   Scenario: Inline data evaluates without a saved dataset
     When I run the workflow by id passing two inline data rows

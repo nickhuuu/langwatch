@@ -4,8 +4,7 @@ import { ExperimentsApiService } from "@/client-sdk/services/experiments/experim
 import type { ExperimentRunSummary } from "@/client-sdk/services/experiments/platformTypes";
 import {
   evaluatorFailuresOf,
-  evaluatorTalliesMissing,
-  MISSING_TALLIES_MESSAGE,
+  evaluatorGateProblem,
 } from "@/client-sdk/services/experiments/run-gate";
 
 import { resolveCredentials } from "../../utils/apiKey";
@@ -119,15 +118,16 @@ function reportFinishedRun({
   status: Awaited<ReturnType<ExperimentsApiService["getRunStatus"]>>;
   failOnEvaluatorFailures: boolean | undefined;
 }): void {
-  if (status.status !== "completed") {
-    spinner.warn(`Experiment ${status.status}`);
-    // A run that never completed carries no evaluator results, so the opt-in cannot pass it.
-    if (failOnEvaluatorFailures) process.exitCode = 1;
+  const problem = failOnEvaluatorFailures
+    ? evaluatorGateProblem(status.status, status.summary)
+    : undefined;
+  if (problem) {
+    spinner.warn(status.status === "completed" ? `Experiment completed. ${problem}` : problem);
+    process.exitCode = 1;
     return;
   }
-  if (failOnEvaluatorFailures && evaluatorTalliesMissing(status.summary)) {
-    spinner.warn(`Experiment completed. ${MISSING_TALLIES_MESSAGE}`);
-    process.exitCode = 1;
+  if (status.status !== "completed") {
+    spinner.warn(`Experiment ${status.status}`);
     return;
   }
   const failures = countRunFailures(status.summary);

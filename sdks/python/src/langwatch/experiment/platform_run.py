@@ -120,8 +120,7 @@ class ExperimentRunSummary:
     total_failed: int = 0
     pass_rate: float = 0.0
     total_cost: float = 0.0
-    # False when the server sent no evaluator results (an older server); the opt-in
-    # gate then fails rather than read silence as success.
+    # False for older servers without tallies and for unreported workflow verdicts.
     evaluators_reported: bool = True
 
 
@@ -236,21 +235,24 @@ class ExperimentRunResult:
                            If False, never exits.
                            If None (default), auto-detects: exits in scripts/CI, doesn't exit in notebooks.
             fail_on_evaluator_failures: If True, also exit 1 when an evaluator returned a
-                           failing verdict or errored instead of judging, or when the server
-                           sent no evaluator results. Off by default, so existing CI keeps
-                           its exit code.
+                           failing verdict or errored instead of judging, the run stopped,
+                           or evaluator results were not reported. Off by default.
         """
         _print_summary(self)
 
         # Auto-detect: don't exit in notebooks, exit in scripts/CI
         should_exit = exit_on_failure if exit_on_failure is not None else not _is_notebook()
 
-        tallies_missing = fail_on_evaluator_failures and not self.summary.evaluators_reported
-        if tallies_missing:
-            print(_MISSING_TALLIES_MESSAGE, file=sys.stderr)
-        evaluations_failed = tallies_missing or (
-            fail_on_evaluator_failures and self.failed_evaluations > 0
-        )
+        evaluations_failed = False
+        if fail_on_evaluator_failures:
+            if self.status == "stopped":
+                print(_STOPPED_RUN_MESSAGE, file=sys.stderr)
+                evaluations_failed = True
+            elif not self.summary.evaluators_reported:
+                print(_MISSING_TALLIES_MESSAGE, file=sys.stderr)
+                evaluations_failed = True
+            else:
+                evaluations_failed = self.failed_evaluations > 0
         if should_exit and (self.failed > 0 or evaluations_failed):
             sys.exit(1)
 
@@ -689,9 +691,11 @@ def _build_result(
     )
 
 
+_STOPPED_RUN_MESSAGE = (
+    "Experiment stopped before completion, so evaluator failures cannot be checked."
+)
 _MISSING_TALLIES_MESSAGE = (
-    "No evaluator results in the run summary, so evaluator failures cannot be checked. "
-    "Update the LangWatch server, or drop the evaluator failure gate."
+    "No evaluator results in the run summary, so evaluator failures cannot be checked."
 )
 
 
